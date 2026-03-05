@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Calming Starfield</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            body {
+                overflow: hidden;
+                background: linear-gradient(
+                    to bottom,
+                    #0a0a1a 0%,
+                    #1a1a3a 50%,
+                    #0d0d2a 100%
+                );
+            }
+
+            canvas {
+                display: block;
+                position: fixed;
+                top: 0;
+                left: 0;
+            }
+
+            .quote {
+                position: fixed;
+                bottom: 30px;
+                left: 50%;
+                transform: translateX(-50%);
+                color: rgba(255, 255, 255, 0.6);
+                font-family: "Georgia", serif;
+                font-size: 18px;
+                font-style: italic;
+                text-align: center;
+                pointer-events: none;
+                text-shadow: 0 0 10px rgba(100, 150, 255, 0.5);
+                animation: fadeInOut 4s ease-in-out infinite;
+            }
+
+            @keyframes fadeInOut {
+                0%,
+                100% {
+                    opacity: 0.4;
+                }
+                50% {
+                    opacity: 0.8;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <canvas id="starfield"></canvas>
+        <div class="quote">
+            "Look up at the stars and not down at your feet"
+        </div>
+
+        <script>
+            const canvas = document.getElementById("starfield");
+            const ctx = canvas.getContext("2d");
+
+            let width = (canvas.width = window.innerWidth);
+            let height = (canvas.height = window.innerHeight);
+
+            // Mouse position with smoothing
+            let mouseX = width / 2;
+            let mouseY = height / 2;
+            let targetX = width / 2;
+            let targetY = height / 2;
+
+            // Star class
+            class Star {
+                constructor() {
+                    this.reset();
+                }
+
+                reset() {
+                    this.x = Math.random() * width;
+                    this.y = Math.random() * height;
+                    this.size = Math.random() * 2 + 0.5;
+                    this.baseAlpha = Math.random() * 0.7 + 0.3;
+                    this.alpha = this.baseAlpha;
+                    this.twinkleSpeed = Math.random() * 0.02 + 0.005;
+                    this.twinkleOffset = Math.random() * Math.PI * 2;
+                    this.layer = Math.floor(Math.random() * 3); // 0, 1, or 2 for parallax
+                    this.color = this.getColor();
+                }
+
+                getColor() {
+                    const colors = [
+                        { r: 255, g: 255, b: 255 }, // Pure white
+                        { r: 200, g: 220, b: 255 }, // Light blue
+                        { r: 255, g: 240, b: 220 }, // Warm white
+                        { r: 180, g: 200, b: 255 }, // Soft blue
+                    ];
+                    return colors[Math.floor(Math.random() * colors.length)];
+                }
+
+                update(time) {
+                    // Twinkle effect
+                    this.alpha =
+                        this.baseAlpha +
+                        Math.sin(
+                            time * this.twinkleSpeed + this.twinkleOffset
+                        ) *
+                            0.2;
+                    this.alpha = Math.max(0.1, Math.min(1, this.alpha));
+
+                    // Parallax movement based on mouse
+                    const parallaxStrength = (this.layer + 1) * 0.3;
+                    const dx = (mouseX - width / 2) * parallaxStrength;
+                    const dy = (mouseY - height / 2) * parallaxStrength;
+
+                    this.x += dx * 0.01;
+                    this.y += dy * 0.01;
+
+                    // Wrap around screen
+                    if (this.x < 0) this.x = width;
+                    if (this.x > width) this.x = 0;
+                    if (this.y < 0) this.y = height;
+                    if (this.y > height) this.y = 0;
+                }
+
+                draw() {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+
+                    // Glow effect for larger stars
+                    if (this.size > 1.2) {
+                        const gradient = ctx.createRadialGradient(
+                            this.x,
+                            this.y,
+                            0,
+                            this.x,
+                            this.y,
+                            this.size * 3
+                        );
+                        gradient.addColorStop(
+                            0,
+                            `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, ${this.alpha})`
+                        );
+                        gradient.addColorStop(
+                            0.5,
+                            `rgba(${this.color.r}, ${this.color.g}, ${
+                                this.color.b
+                            }, ${this.alpha * 0.3})`
+                        );
+                        gradient.addColorStop(1, "transparent");
+                        ctx.fillStyle = gradient;
+                        ctx.fill();
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, ${this.alpha})`;
+                    ctx.fill();
+                }
+            }
+
+            // Shooting star class
+            class ShootingStar {
+                constructor() {
+                    this.reset();
+                    this.active = false;
+                    this.timer = Math.random() * 300 + 200;
+                }
+
+                reset() {
+                    this.x = Math.random() * width;
+                    this.y = Math.random() * height * 0.5;
+                    this.speed = Math.random() * 15 + 10;
+                    this.angle = Math.PI / 4 + Math.random() * 0.3;
+                    this.length = Math.random() * 80 + 40;
+                    this.alpha = 0;
+                    this.fadeIn = true;
+                }
+
+                update() {
+                    if (!this.active) {
+                        this.timer--;
+                        if (this.timer <= 0) {
+                            this.active = true;
+                            this.reset();
+                        }
+                        return;
+                    }
+
+                    // Fade in
+                    if (this.fadeIn) {
+                        this.alpha += 0.05;
+                        if (this.alpha >= 1) {
+                            this.alpha = 1;
+                            this.fadeIn = false;
+                        }
+                    }
+
+                    // Move
+                    this.x += Math.cos(this.angle) * this.speed;
+                    this.y += Math.sin(this.angle) * this.speed;
+
+                    // Fade out near end
+                    const progress = this.x / width;
+                    this.alpha = Math.max(0, 1 - progress);
+
+                    // Deactivate when off screen
+                    if (this.x > width || this.y > height) {
+                        this.active = false;
+                        this.timer = Math.random() * 300 + 200;
+                    }
+                }
+
+                draw() {
+                    if (!this.active) return;
+
+                    const tailX = this.x - Math.cos(this.angle) * this.length;
+                    const tailY = this.y - Math.sin(this.angle) * this.length;
+
+                    const gradient = ctx.createLinearGradient(
+                        tailX,
+                        tailY,
+                        this.x,
+                        this.y
+                    );
+                    gradient.addColorStop(0, "transparent");
+                    gradient.addColorStop(
+                        1,
+                        `rgba(255, 255, 255, ${this.alpha})`
+                    );
+
+                    ctx.beginPath();
+                    ctx.moveTo(tailX, tailY);
+                    ctx.lineTo(this.x, this.y);
+                    ctx.strokeStyle = gradient;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    // Bright head
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+                    ctx.fill();
+                }
+            }
+
+            // Create stars
+            const stars = [];
+            const numStars = Math.min(300, (width * height) / 3000);
+
+            for (let i = 0; i < numStars; i++) {
+                stars.push(new Star());
+            }
+
+            // Create shooting stars
+            const shootingStars = [];
+            const numShootingStars = 3;
+
+            for (let i = 0; i < numShootingStars; i++) {
+                shootingStars.push(new ShootingStar());
+            }
+
+            // Mouse event listeners
+            document.addEventListener("mousemove", (e) => {
+                targetX = e.clientX;
+                targetY = e.clientY;
+            });
+
+            // Touch support
+            document.addEventListener("touchmove", (e) => {
+                if (e.touches.length > 0) {
+                    targetX = e.touches[0].clientX;
+                    targetY = e.touches[0].clientY;
+                }
+            });
+
+            // Handle resize
+            window.addEventListener("resize", () => {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+                stars.forEach((star) => star.reset());
+            });
+
+            // Animation loop
+            let time = 0;
+
+            function animate() {
+                // Clear with fade effect for trails
+                ctx.fillStyle = "rgba(10, 10, 26, 0.3)";
+                ctx.fillRect(0, 0, width, height);
+
+                // Smooth mouse movement
+                mouseX += (targetX - mouseX) * 0.05;
+                mouseY += (targetY - mouseY) * 0.05;
+
+                time++;
+
+                // Update and draw stars
+                stars.forEach((star) => {
+                    star.update(time);
+                    star.draw();
+                });
+
+                // Update and draw shooting stars
+                shootingStars.forEach((star) => {
+                    star.update();
+                    star.draw();
+                });
+
+                requestAnimationFrame(animate);
+            }
+
+            // Start animation
+            animate();
+        </script>
+    </body>
+</html>
